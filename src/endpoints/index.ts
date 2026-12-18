@@ -6,6 +6,7 @@ import { pingNewsSite } from '../hooks/revalidate'
 import {
   bumpAdCounter,
   getBreaking,
+  getTopStories,
   getTrending,
   lagosDay,
   publishDueStories,
@@ -42,6 +43,12 @@ export const endpoints: Endpoint[] = [
     method: 'get',
     handler: async (req) =>
       json({ posts: await getBreaking(req.payload) }, { cache: 'public, s-maxage=30, stale-while-revalidate=120' }),
+  },
+  {
+    path: '/feeds/top-stories',
+    method: 'get',
+    handler: async (req) =>
+      json({ posts: await getTopStories(req.payload) }, { cache: 'public, s-maxage=30, stale-while-revalidate=120' }),
   },
   {
     path: '/feeds/trending',
@@ -105,10 +112,11 @@ export const endpoints: Endpoint[] = [
     handler: async (req) => {
       if (!req.user || !(await can(req, 'feedsPin'))) return json({ error: 'Not allowed' }, { status: 403 })
       const { postId, feed, pinned } = await readBody(req)
-      if (!postId || !['breaking', 'trending'].includes(feed)) {
-        return json({ error: 'postId and feed ("breaking" or "trending") are required' }, { status: 400 })
+      const FIELDS = { breaking: 'pinBreaking', trending: 'pinTrending', 'top-stories': 'pinTopStories' } as const
+      if (!postId || !(feed in FIELDS)) {
+        return json({ error: 'postId and feed ("breaking", "trending" or "top-stories") are required' }, { status: 400 })
       }
-      const field = feed === 'breaking' ? 'pinBreaking' : 'pinTrending'
+      const field = FIELDS[feed as keyof typeof FIELDS]
       const doc = await req.payload.update({
         collection: 'posts',
         id: Number(postId),

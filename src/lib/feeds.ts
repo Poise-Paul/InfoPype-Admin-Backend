@@ -39,9 +39,15 @@ export const shapePost = (p: AnyDoc) => ({
     p.category && typeof p.category === 'object'
       ? { id: p.category.id, name: p.category.name, slug: p.category.slug }
       : null,
+  // Every section the story appears in (primary first); `category` above is the primary one.
+  sections: Array.isArray(p.sections)
+    ? p.sections
+        .filter((s: AnyDoc) => s && typeof s === 'object')
+        .map((s: AnyDoc) => ({ id: s.id, name: s.name, slug: s.slug }))
+    : [],
   author: p.author && typeof p.author === 'object' ? { id: p.author.id, name: p.author.name } : null,
   featuredImage: mediaOut(p.featuredImage),
-  pinned: { breaking: !!p.pinBreaking, trending: !!p.pinTrending },
+  pinned: { breaking: !!p.pinBreaking, trending: !!p.pinTrending, top: !!p.pinTopStories },
 })
 
 async function settings(payload: Payload) {
@@ -80,6 +86,22 @@ export async function getBreaking(payload: Payload) {
     overrideAccess: true,
   })
   return [...pinned.docs, ...latest.docs].slice(0, breakingSize).map(shapePost)
+}
+
+/** Most Top Stories the news site gets at once. */
+export const TOP_STORIES_LIMIT = 10
+
+/** Top Stories: the published stories editors pinned with "Pin to Top Stories", newest first. */
+export async function getTopStories(payload: Payload) {
+  const pinned = await payload.find({
+    collection: 'posts',
+    where: { status: { equals: 'published' }, pinTopStories: { equals: true } },
+    sort: '-publishedAt',
+    limit: TOP_STORIES_LIMIT,
+    depth: 1,
+    overrideAccess: true,
+  })
+  return pinned.docs.map(shapePost)
 }
 
 /**

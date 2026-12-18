@@ -1,3 +1,4 @@
+import { HeadlineField as HeadlineField_3c32adf03615316e0265f8a78b111b47 } from '../../../components/admin/story/HeadlineField'
 import { RscEntryLexicalCell as RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { RscEntryLexicalField as RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { LexicalDiffComponent as LexicalDiffComponent_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
@@ -26,6 +27,7 @@ import { SearchPreview as SearchPreview_a8c042300362d35b3c072e2ae21ded10 } from 
 import { StatusField as StatusField_e7f24ab17dab0129a21d0827a7644687 } from '../../../components/admin/story/StatusField'
 import { SectionField as SectionField_1c6d00cf0e6483e14f18b2b147aaf183 } from '../../../components/admin/story/SectionField'
 import { StoryActions as StoryActions_57c53f9ff33ac61f8aad760623a573e1 } from '../../../components/admin/story/StoryActions'
+import { PostsListView as PostsListView_78df244686af3fac3654cfda86412583 } from '../../../components/admin/posts/PostsListView'
 import { Nav as Nav_965175d01b56876a09418037afb35340 } from '../../../components/admin/Nav'
 import { Icon as Icon_a02a4abfb5c9da17149cbadc8057c129 } from '../../../components/Icon'
 import { Logo as Logo_919492c8e60179286a0f183c0a5b652e } from '../../../components/Logo'
@@ -37,6 +39,7 @@ import { S3ClientUploadHandler as S3ClientUploadHandler_f97aa6c64367fa259c5bc056
 
 /** @type import('payload').ImportMap */
 export const importMap = {
+  "/components/admin/story/HeadlineField#HeadlineField": HeadlineField_3c32adf03615316e0265f8a78b111b47,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell": RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalField": RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#LexicalDiffComponent": LexicalDiffComponent_44fe37237e0ebf4470c9990d8cb7b07e,
@@ -65,6 +68,7 @@ export const importMap = {
   "/components/admin/story/StatusField#StatusField": StatusField_e7f24ab17dab0129a21d0827a7644687,
   "/components/admin/story/SectionField#SectionField": SectionField_1c6d00cf0e6483e14f18b2b147aaf183,
   "/components/admin/story/StoryActions#StoryActions": StoryActions_57c53f9ff33ac61f8aad760623a573e1,
+  "/components/admin/posts/PostsListView#PostsListView": PostsListView_78df244686af3fac3654cfda86412583,
   "/components/admin/Nav#Nav": Nav_965175d01b56876a09418037afb35340,
   "/components/Icon#Icon": Icon_a02a4abfb5c9da17149cbadc8057c129,
   "/components/Logo#Logo": Logo_919492c8e60179286a0f183c0a5b652e,

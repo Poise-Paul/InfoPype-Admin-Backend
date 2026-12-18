@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import React from 'react'
 
 import { Icon, type IconName } from './icons'
+import { Wordmark } from './Wordmark'
 
 export type NavItem = {
   href: string
@@ -28,7 +29,7 @@ type Props = {
 export function NavClient({ groups, adminRoute, user }: Props) {
   const { hydrated, navOpen, navRef, shouldAnimate } = useNav()
   const pathname = usePathname()
-  const status = useSearchParams()?.get('where[status][equals]') ?? null
+  const status = useSearchParams()?.get('status') ?? null
 
   const isActive = (item: NavItem) => {
     const path = item.href.split('?')[0]
@@ -46,7 +47,7 @@ export function NavClient({ groups, adminRoute, user }: Props) {
     <aside className={classes} inert={!navOpen ? true : undefined}>
       <div className="nav__scroll ip-nav__scroll" ref={navRef}>
         <a href={adminRoute} className="ip-nav__brand" aria-label="InfoPype dashboard">
-          <img src="/brand/infopype-logo-on-dark.svg" alt="InfoPype" />
+          <Wordmark size={26} onDark />
         </a>
 
         <nav className="ip-nav__groups" aria-label="Admin">

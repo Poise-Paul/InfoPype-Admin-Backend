@@ -62,7 +62,7 @@ export async function Nav(props: Props) {
         },
         canCreatePost && { href: `${admin}/collections/posts/create`, label: 'New post', icon: 'plus', exact: true },
         perms.has('storiesPublish') && {
-          href: `${admin}/collections/posts?where[status][equals]=review`,
+          href: `${admin}/collections/posts?status=review`,
           label: 'Review queue',
           icon: 'clock',
           badge: reviewCount ? String(reviewCount) : undefined,

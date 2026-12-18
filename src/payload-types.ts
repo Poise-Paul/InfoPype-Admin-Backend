@@ -198,7 +198,9 @@ export interface Post {
   views?: number | null;
   pinBreaking?: boolean | null;
   pinTrending?: boolean | null;
-  category: number | Category;
+  pinTopStories?: boolean | null;
+  category?: (number | null) | Category;
+  sections?: (number | Category)[] | null;
   tags?: (number | Tag)[] | null;
   updatedAt: string;
   createdAt: string;
@@ -548,7 +550,9 @@ export interface PostsSelect<T extends boolean = true> {
   views?: T;
   pinBreaking?: T;
   pinTrending?: T;
+  pinTopStories?: T;
   category?: T;
+  sections?: T;
   tags?: T;
   updatedAt?: T;
   createdAt?: T;

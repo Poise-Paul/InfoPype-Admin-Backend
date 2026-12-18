@@ -23,6 +23,10 @@ export const Posts: CollectionConfig = {
         // Figma buttons: Save draft · Submit for review · Publish now / Schedule
         SaveButton: '/components/admin/story/StoryActions#StoryActions',
       },
+      views: {
+        // Figma "All posts": tabs, filters, thumbnails, bulk actions
+        list: { Component: '/components/admin/posts/PostsListView#PostsListView' },
+      },
     },
     defaultColumns: ['title', 'category', 'author', 'status', 'publishedAt', 'views'],
     group: 'Content',
@@ -52,7 +56,11 @@ export const Posts: CollectionConfig = {
       required: true,
       maxLength: 180,
       label: 'Headline',
-      admin: { className: 'ip-story-title', placeholder: 'Write a headline…' },
+      admin: {
+        className: 'ip-story-title',
+        placeholder: 'Write a headline…',
+        components: { Field: '/components/admin/story/HeadlineField#HeadlineField' },
+      },
     },
     {
       name: 'subtitle',
@@ -181,20 +189,52 @@ export const Posts: CollectionConfig = {
             update: async ({ req }) => can(req, 'feedsPin'),
           },
         },
+        {
+          // Figma "Pin to Top Stories": hand-picked lead stories, served at /api/feeds/top-stories.
+          name: 'pinTopStories',
+          label: 'Pin to Top Stories',
+          type: 'checkbox',
+          defaultValue: false,
+          index: true,
+          access: {
+            create: async ({ req }) => can(req, 'feedsPin'),
+            update: async ({ req }) => can(req, 'feedsPin'),
+          },
+        },
       ],
     },
     {
       type: 'collapsible',
-      label: 'Section',
+      label: 'Sections',
       admin: { position: 'sidebar', className: 'ip-story-card' },
       fields: [
         {
+          // Primary section: the one the story is filed under (URL, labels, breadcrumbs).
           name: 'category',
+          label: 'Primary section',
           type: 'relationship',
           relationTo: 'categories',
-          required: true,
           index: true,
+          // Drafts can be saved without a section; it is needed once the story goes to review,
+          // is scheduled or is published (the news site files every live story under a section).
+          validate: (value: unknown, { data }: { data: Partial<{ status: string }> }) => {
+            const status = data?.status ?? 'draft'
+            if (status !== 'draft' && (value === null || value === undefined || value === '')) {
+              return 'Pick a section before submitting for review or publishing.'
+            }
+            return true
+          },
+          // Draws the whole Figma "Sections" card: checkboxes for `sections`, with one marked Primary.
           admin: { components: { Field: '/components/admin/story/SectionField#SectionField' } },
+        },
+        {
+          // Every section the story appears in, the primary one included (kept in sync by a hook below).
+          name: 'sections',
+          label: 'Sections',
+          type: 'relationship',
+          relationTo: 'categories',
+          hasMany: true,
+          admin: { hidden: true },
         },
       ],
     },
@@ -221,6 +261,21 @@ export const Posts: CollectionConfig = {
         }
         return data
       },
+      // Sections: the primary section is always one of them, listed first; with no primary picked
+      // the first ticked section becomes primary. Only runs when either field is being changed.
+      ({ data, originalDoc }) => {
+        if (!('category' in data) && !('sections' in data)) return data
+        const idOf = (v: unknown) => (v && typeof v === 'object' ? (v as { id: number }).id : (v as number | null))
+        const primary = idOf('category' in data ? data.category : originalDoc?.category) ?? null
+        const list = ((('sections' in data ? data.sections : originalDoc?.sections) ?? []) as unknown[])
+          .map(idOf)
+          .filter((v): v is number => v !== null && v !== undefined)
+        const unique = [...new Set(list)]
+        const nextPrimary = primary ?? unique[0] ?? null
+        data.category = nextPrimary
+        data.sections = nextPrimary === null ? unique : [nextPrimary, ...unique.filter((id) => id !== nextPrimary)]
+        return data
+      },
       ({ data }) => {
         if (data.status === 'published' && !data.publishedAt) data.publishedAt = new Date().toISOString()
         if (data.status === 'scheduled') {
@@ -236,7 +291,7 @@ export const Posts: CollectionConfig = {
       auditAfterChange('posts'),
       async ({ doc, previousDoc }) => {
         if (doc.status === 'published' || previousDoc?.status === 'published') {
-          await pingNewsSite(['posts', 'breaking', 'trending', `post:${doc.slug}`])
+          await pingNewsSite(['posts', 'breaking', 'trending', 'top-stories', `post:${doc.slug}`])
         }
         return doc
       },
@@ -251,7 +306,7 @@ export const Posts: CollectionConfig = {
     afterDelete: [
       auditAfterDelete('posts'),
       async ({ doc }) => {
-        await pingNewsSite(['posts', 'breaking', 'trending', `post:${doc.slug}`])
+        await pingNewsSite(['posts', 'breaking', 'trending', 'top-stories', `post:${doc.slug}`])
         return doc
       },
     ],

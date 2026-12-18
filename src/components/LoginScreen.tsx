@@ -2,6 +2,7 @@ import type { PayloadRequest, ServerProps } from 'payload'
 import React from 'react'
 
 import { analyticsSummary } from '../endpoints'
+import { Wordmark } from './admin/Wordmark'
 import { NewsroomLoginForm } from './NewsroomLoginForm'
 
 const compact = new Intl.NumberFormat('en-NG', { notation: 'compact', maximumFractionDigits: 1 })
@@ -42,7 +43,7 @@ export async function LoginScreen({ payload }: ServerProps) {
   return (
     <div className="ip-login">
       <aside className="ip-login__panel" aria-label="InfoPype Newsroom">
-        <img src="/brand/infopype-logo-on-dark.svg" alt="InfoPype" className="ip-login__logo" />
+        <Wordmark size={38} onDark className="ip-login__logo" />
 
         <div className="ip-login__pitch">
           <p className="ip-login__eyebrow">InfoPype Newsroom</p>

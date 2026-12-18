@@ -239,7 +239,7 @@ export async function DashboardView({ payload, user }: ServerProps) {
                 })}
               </ul>
             )}
-            <a className="ip-card__foot" href={`${admin}/collections/posts?where[status][equals]=review`}>
+            <a className="ip-card__foot" href={`${admin}/collections/posts?status=review`}>
               Open review queue <Icon name="arrowRight" size={14} />
             </a>
           </section>

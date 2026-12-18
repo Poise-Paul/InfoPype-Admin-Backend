@@ -8,6 +8,8 @@ import React from 'react'
 
 import { importMap } from './admin/importMap.js'
 import './custom.scss'
+// InfoPype: Bricolage Grotesque for the wordmark and headings (keep if Payload regenerates this file)
+import { bricolage } from './fonts'
 
 type Args = {
   children: React.ReactNode
@@ -23,7 +25,12 @@ const serverFunction: ServerFunctionClient = async function (args) {
 }
 
 const Layout = ({ children }: Args) => (
-  <RootLayout config={config} importMap={importMap} serverFunction={serverFunction}>
+  <RootLayout
+    config={config}
+    htmlProps={{ className: bricolage.variable }}
+    importMap={importMap}
+    serverFunction={serverFunction}
+  >
     {children}
   </RootLayout>
 )
