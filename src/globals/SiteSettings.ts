@@ -56,6 +56,21 @@ export const SiteSettings: GlobalConfig = {
           ],
         },
         {
+          label: 'Comments',
+          fields: [
+            {
+              name: 'commentBlockedWords',
+              label: 'Hold comments containing these words',
+              type: 'textarea',
+              admin: {
+                rows: 6,
+                description:
+                  'One word or phrase per line. Matching comments wait for a moderator instead of going live. A short list of slurs and swear words is always held as well.',
+              },
+            },
+          ],
+        },
+        {
           label: 'Social',
           fields: [
             { name: 'facebook', type: 'text' },

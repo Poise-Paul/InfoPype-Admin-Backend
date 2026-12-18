@@ -243,6 +243,8 @@ export async function PostsListView(props: Props) {
       </nav>
 
       <PostsFilters
+        status={status}
+        page={page}
         search={search}
         section={section}
         author={author}

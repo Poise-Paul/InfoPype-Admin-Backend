@@ -1,7 +1,9 @@
 import { sql } from '@payloadcms/db-postgres'
+import { BlocksFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 import type { CollectionConfig } from 'payload'
 
 import { can, getUser, hasPermission, publishedOrStaff } from '../access/permissions'
+import { PullQuote } from '../blocks/PullQuote'
 import { slugField } from '../fields/slug'
 import { auditAfterChange, auditAfterDelete } from '../hooks/audit'
 import { pingNewsSite } from '../hooks/revalidate'
@@ -78,7 +80,38 @@ export const Posts: CollectionConfig = {
       relationTo: 'media',
       admin: { description: 'Shown on cards and at the top of the story. Landscape works best.' },
     },
-    { name: 'content', type: 'richText', required: true, label: 'Story' },
+    {
+      name: 'gist',
+      type: 'array',
+      label: 'Quick gist',
+      labels: { singular: 'Point', plural: 'Points' },
+      maxRows: 5,
+      admin: {
+        className: 'ip-story-gist',
+        description: 'Optional. Short points shown in the green ⚡ Quick gist box under the main photo. 3 works best.',
+        initCollapsed: false,
+      },
+      fields: [
+        {
+          name: 'point',
+          type: 'text',
+          required: true,
+          maxLength: 80,
+          label: false,
+          admin: { placeholder: 'e.g. ₦1.2trn plan: rail spur, 2 ferry terminals, smart lights' },
+        },
+      ],
+    },
+    {
+      name: 'content',
+      type: 'richText',
+      required: true,
+      label: 'Story',
+      // "+" menu gains Pull quote (quote + who said it), drawn on the site with the big orange quote mark.
+      editor: lexicalEditor({
+        features: ({ defaultFeatures }) => [...defaultFeatures, BlocksFeature({ blocks: [PullQuote] })],
+      }),
+    },
     {
       name: 'storyStats',
       type: 'ui',
@@ -201,6 +234,21 @@ export const Posts: CollectionConfig = {
             update: async ({ req }) => can(req, 'feedsPin'),
           },
         },
+        {
+          name: 'commentsOpen',
+          label: 'Allow reader comments',
+          type: 'checkbox',
+          defaultValue: true,
+          admin: { description: 'Turn off for sensitive stories (court cases, deaths, elections). Existing comments stay hidden while off.' },
+        },
+        {
+          // Live comments, kept up to date by the comments collection. Not editable.
+          name: 'commentCount',
+          type: 'number',
+          defaultValue: 0,
+          admin: { hidden: true },
+          access: { create: () => false, update: () => false },
+        },
       ],
     },
     {
@@ -234,6 +282,32 @@ export const Posts: CollectionConfig = {
           type: 'relationship',
           relationTo: 'categories',
           hasMany: true,
+          admin: { hidden: true },
+        },
+      ],
+    },
+    {
+      type: 'collapsible',
+      label: 'Countries',
+      admin: { position: 'sidebar', className: 'ip-story-card' },
+      fields: [
+        {
+          // Home country edition: the story's main address (infopype.ng/…), which Google is pointed to.
+          name: 'homeEdition',
+          label: 'Home country',
+          type: 'relationship',
+          relationTo: 'editions',
+          index: true,
+          admin: { components: { Field: '/components/admin/story/EditionField#EditionField' } },
+        },
+        {
+          // Every country edition the story runs in, the home one included (kept in sync by a hook below).
+          name: 'editions',
+          label: 'Countries',
+          type: 'relationship',
+          relationTo: 'editions',
+          hasMany: true,
+          index: true,
           admin: { hidden: true },
         },
       ],
@@ -274,6 +348,33 @@ export const Posts: CollectionConfig = {
         const nextPrimary = primary ?? unique[0] ?? null
         data.category = nextPrimary
         data.sections = nextPrimary === null ? unique : [nextPrimary, ...unique.filter((id) => id !== nextPrimary)]
+        return data
+      },
+      // Countries: same rules as sections. A new story with no country gets the first live one
+      // (Nigeria today), so newsrooms with a single edition never have to think about it.
+      async ({ data, originalDoc, req, operation }) => {
+        const idOf = (v: unknown) => (v && typeof v === 'object' ? (v as { id: number }).id : (v as number | null))
+        if (operation === 'create' && !data.homeEdition && !(data.editions as unknown[] | undefined)?.length) {
+          const first = await req.payload.find({
+            collection: 'editions',
+            where: { active: { equals: true } },
+            sort: 'order',
+            limit: 1,
+            depth: 0,
+            overrideAccess: true,
+            req,
+          })
+          if (first.docs[0]) data.homeEdition = first.docs[0].id
+        }
+        if (!('homeEdition' in data) && !('editions' in data)) return data
+        const home = idOf('homeEdition' in data ? data.homeEdition : originalDoc?.homeEdition) ?? null
+        const list = ((('editions' in data ? data.editions : originalDoc?.editions) ?? []) as unknown[])
+          .map(idOf)
+          .filter((v): v is number => v !== null && v !== undefined)
+        const unique = [...new Set(list)]
+        const nextHome = home ?? unique[0] ?? null
+        data.homeEdition = nextHome
+        data.editions = nextHome === null ? unique : [nextHome, ...unique.filter((id) => id !== nextHome)]
         return data
       },
       ({ data }) => {

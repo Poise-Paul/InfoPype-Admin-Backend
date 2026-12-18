@@ -1,13 +1,15 @@
 'use client'
 
-import { usePathname, useSearchParams } from 'next/navigation'
-import React, { useEffect, useState } from 'react'
+import { usePathname, useRouter } from 'next/navigation'
+import React, { useEffect, useRef, useState, useTransition } from 'react'
 
 import { Icon } from '../icons'
 
 type Option = { id: string; name: string }
 
 type Props = {
+  status: string
+  page: number
   search: string
   section: string
   author: string
@@ -17,47 +19,94 @@ type Props = {
   showAuthors: boolean
 }
 
-/** Search box and the three dropdowns above the stories table. Every change goes into the address bar. */
-export function PostsFilters({ search, section, author, range, sections, authors, showAuthors }: Props) {
+/** How long typing must pause before the list updates. */
+const TYPING_PAUSE_MS = 450
+
+/**
+ * Search box and the three dropdowns above the stories table. Every change goes into the address bar.
+ *
+ * The search box filters as you type: after a short pause the list is re-rendered in place
+ * (no page reload), so the cursor and anything typed meanwhile are kept. The dropdowns do a
+ * full page load, as before.
+ *
+ * Payload's list wrapper keeps its own copy of the address and writes it back after an in-place
+ * update, which can drop or revive our filters. So the current filters always come from the
+ * server (these props), never from the address bar, and the address is put right after each update.
+ */
+export function PostsFilters({ status, page, search, section, author, range, sections, authors, showAuthors }: Props) {
   const pathname = usePathname()
-  const params = useSearchParams()
+  const router = useRouter()
+  const inputRef = useRef<HTMLInputElement>(null)
   const [term, setTerm] = useState(search)
-  const [pending, setPending] = useState(false)
+  const [reloading, setReloading] = useState(false)
+  const [searching, startSearch] = useTransition()
 
-  useEffect(() => setTerm(search), [search])
-
-  const apply = (changes: Record<string, string>) => {
-    // Only our own filters are carried over. A full page load is used on purpose: Payload's list
-    // wrapper keeps its own copy of the query and would put the old address back after a soft navigation.
+  const urlFor = (changes: Record<string, string>) => {
+    const current: Record<string, string> = { status, search, section, author, range, p: String(page) }
     const q = new URLSearchParams()
-    for (const k of ['status', 'search', 'section', 'author', 'range']) {
-      const v = k in changes ? changes[k] : params?.get(k)
-      if (v && v !== 'all') q.set(k, v)
+    for (const [k, v] of Object.entries({ ...current, ...changes })) {
+      if (!v || v === 'all' || (k === 'p' && v === '1')) continue
+      q.set(k, v)
     }
     const s = q.toString()
-    setPending(true)
-    window.location.assign(s ? `${pathname}?${s}` : pathname)
+    return s ? `${pathname}?${s}` : pathname
   }
 
+  /** Dropdowns and "Clear filters": a full page load. */
+  const apply = (changes: Record<string, string>) => {
+    setReloading(true)
+    window.location.assign(urlFor({ ...changes, p: '1' }))
+  }
+
+  /** Search: update the list in place. */
+  const runSearch = (value: string) => {
+    if (value === search) return
+    startSearch(() => router.replace(urlFor({ search: value, p: '1' }), { scroll: false }))
+  }
+
+  // Search after a pause in typing.
+  useEffect(() => {
+    const value = term.trim()
+    if (value === search) return
+    const timer = setTimeout(() => runSearch(value), TYPING_PAUSE_MS)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [term, search])
+
+  // When the filters change from outside the box (e.g. Clear filters), show the new search,
+  // but never overwrite what someone is still typing.
+  useEffect(() => {
+    if (document.activeElement !== inputRef.current) setTerm(search)
+  }, [search])
+
+  // Put the address right once the new list has arrived (after Payload's own address sync).
+  useEffect(() => {
+    const url = urlFor({})
+    const timer = setTimeout(() => {
+      if (window.location.pathname + window.location.search !== url) window.history.replaceState(null, '', url)
+    }, 0)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, page, search, section, author, range])
+
   return (
-    <div className={`ip-filters${pending ? ' is-loading' : ''}`} role="search">
+    <div className={`ip-filters${reloading ? ' is-loading' : ''}`} role="search">
       <label className="ip-filters__search">
         <Icon name="search" size={16} />
         <span className="ip-visually-hidden">Search stories</span>
         <input
+          ref={inputRef}
           type="search"
           value={term}
-          placeholder={showAuthors ? 'Search by headline or author, then Enter' : 'Search by headline, then Enter'}
+          placeholder={showAuthors ? 'Search by headline or author' : 'Search by headline'}
           enterKeyHint="search"
-          onChange={(e) => {
-            setTerm(e.target.value)
-            // The browser's clear (×) button empties the box: show everything again.
-            if (!e.target.value && search) apply({ search: '' })
-          }}
+          aria-busy={searching || undefined}
+          onChange={(e) => setTerm(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && term.trim() !== search) apply({ search: term.trim() })
+            if (e.key === 'Enter') runSearch(term.trim())
           }}
         />
+        {searching && <span className="ip-filters__spinner" aria-hidden />}
       </label>
 
       <label className="ip-filters__select">

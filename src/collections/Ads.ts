@@ -22,7 +22,7 @@ export const Ads: CollectionConfig = {
   labels: { singular: 'Ad', plural: 'Ad Manager' },
   admin: {
     useAsTitle: 'name',
-    defaultColumns: ['name', 'type', 'placement', 'active', 'startDate', 'endDate', 'impressions', 'clicks'],
+    defaultColumns: ['name', 'status', 'type', 'placement', 'startDate', 'endDate', 'impressions', 'clicks'],
     group: 'Monetisation',
   },
   access: {
@@ -91,7 +91,28 @@ export const Ads: CollectionConfig = {
         { name: 'endDate', type: 'date', admin: { width: '50%', date: { pickerAppearance: 'dayAndTime' } } },
       ],
     },
-    { name: 'active', type: 'checkbox', defaultValue: true, admin: { position: 'sidebar' } },
+    {
+      // Live / Scheduled / Ended / Paused, worked out from the fields below (not stored).
+      name: 'status',
+      type: 'ui',
+      label: 'Status',
+      admin: {
+        position: 'sidebar',
+        components: {
+          Field: '/components/admin/ads/AdStatusField#AdStatusField',
+          Cell: '/components/admin/ads/AdStatusCell#AdStatusCell',
+        },
+      },
+    },
+    {
+      name: 'active',
+      type: 'checkbox',
+      defaultValue: true,
+      admin: {
+        position: 'sidebar',
+        components: { Cell: { path: '/components/admin/cells/BoolCell#BoolCell', clientProps: { on: 'Running', off: 'Paused' } } },
+      },
+    },
     {
       name: 'weight',
       type: 'number',

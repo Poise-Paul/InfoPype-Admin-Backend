@@ -10,9 +10,15 @@ import { fileURLToPath } from 'url'
 import { Ads } from './collections/Ads'
 import { AuditLogs } from './collections/AuditLogs'
 import { Categories } from './collections/Categories'
+import { CommentLogins } from './collections/CommentLogins'
+import { CommentReactions } from './collections/CommentReactions'
+import { Comments } from './collections/Comments'
+import { Editions } from './collections/Editions'
 import { Media } from './collections/Media'
 import { Posts } from './collections/Posts'
 import { PostViews } from './collections/PostViews'
+import { Readers } from './collections/Readers'
+import { StoryReactions } from './collections/StoryReactions'
 import { Subscribers } from './collections/Subscribers'
 import { Tags } from './collections/Tags'
 import { Users } from './collections/Users'
@@ -65,7 +71,7 @@ export default buildConfig({
     dateFormat: 'd MMM yyyy, HH:mm',
     avatar: 'default',
   },
-  collections: [Posts, Categories, Tags, Media, Ads, Subscribers, Users, PostViews, AuditLogs],
+  collections: [Posts, Categories, Tags, Media, Ads, Subscribers, Comments, Readers, CommentLogins, CommentReactions, StoryReactions, Editions, Users, PostViews, AuditLogs],
   globals: [TrendingFeed, SiteSettings, RolePermissions],
   endpoints,
   editor: lexicalEditor(),

@@ -29,7 +29,7 @@ export async function Nav(props: Props) {
   const canCreatePost = Boolean(permissions?.collections?.posts?.create)
   const editsAny = perms.has('storiesEditAny')
 
-  const [postCount, reviewCount] = await Promise.all([
+  const [postCount, reviewCount, waitingComments] = await Promise.all([
     sees('posts')
       ? payload
           .count({
@@ -44,6 +44,12 @@ export async function Nav(props: Props) {
     perms.has('storiesPublish')
       ? payload
           .count({ collection: 'posts', where: { status: { equals: 'review' } }, overrideAccess: true })
+          .then((r) => r.totalDocs)
+          .catch(() => null)
+      : null,
+    perms.has('commentsModerate')
+      ? payload
+          .count({ collection: 'comments', where: { status: { equals: 'pending' } }, overrideAccess: true })
           .then((r) => r.totalDocs)
           .catch(() => null)
       : null,
@@ -77,6 +83,14 @@ export async function Nav(props: Props) {
     {
       label: 'Growth',
       items: [
+        sees('comments') &&
+          perms.has('commentsModerate') && {
+            href: `${admin}/collections/comments`,
+            label: 'Comments',
+            icon: 'comment',
+            badge: waitingComments ? String(waitingComments) : undefined,
+          },
+        sees('readers') && perms.has('commentsModerate') && { href: `${admin}/collections/readers`, label: 'Commenters', icon: 'users' },
         sees('ads') && { href: `${admin}/collections/ads`, label: 'Ad Manager', icon: 'megaphone' },
         sees('subscribers') &&
           permissions?.collections?.subscribers?.read && {
@@ -91,6 +105,8 @@ export async function Nav(props: Props) {
       items: [
         sees('users') && { href: `${admin}/collections/users`, label: 'Users & roles', icon: 'users' },
         seesGlobal('role-permissions') && { href: `${admin}/globals/role-permissions`, label: 'Role permissions', icon: 'shield' },
+        sees('editions') &&
+          permissions?.collections?.editions?.update && { href: `${admin}/collections/editions`, label: 'Countries', icon: 'globe' },
         seesGlobal('site-settings') && { href: `${admin}/globals/site-settings`, label: 'Settings', icon: 'settings' },
         sees('audit-logs') && { href: `${admin}/collections/audit-logs`, label: 'Audit log', icon: 'history' },
       ],

@@ -73,6 +73,12 @@ export interface Config {
     media: Media;
     ads: Ad;
     subscribers: Subscriber;
+    comments: Comment;
+    readers: Reader;
+    'comment-logins': CommentLogin;
+    'comment-reactions': CommentReaction;
+    'story-reactions': StoryReaction;
+    editions: Edition;
     users: User;
     'post-views': PostView;
     'audit-logs': AuditLog;
@@ -89,6 +95,12 @@ export interface Config {
     media: MediaSelect<false> | MediaSelect<true>;
     ads: AdsSelect<false> | AdsSelect<true>;
     subscribers: SubscribersSelect<false> | SubscribersSelect<true>;
+    comments: CommentsSelect<false> | CommentsSelect<true>;
+    readers: ReadersSelect<false> | ReadersSelect<true>;
+    'comment-logins': CommentLoginsSelect<false> | CommentLoginsSelect<true>;
+    'comment-reactions': CommentReactionsSelect<false> | CommentReactionsSelect<true>;
+    'story-reactions': StoryReactionsSelect<false> | StoryReactionsSelect<true>;
+    editions: EditionsSelect<false> | EditionsSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'post-views': PostViewsSelect<false> | PostViewsSelect<true>;
     'audit-logs': AuditLogsSelect<false> | AuditLogsSelect<true>;
@@ -153,6 +165,15 @@ export interface Post {
    * Shown on cards and at the top of the story. Landscape works best.
    */
   featuredImage?: (number | null) | Media;
+  /**
+   * Optional. Short points shown in the green ⚡ Quick gist box under the main photo. 3 works best.
+   */
+  gist?:
+    | {
+        point: string;
+        id?: string | null;
+      }[]
+    | null;
   content: {
     root: {
       type: string;
@@ -201,8 +222,15 @@ export interface Post {
   pinBreaking?: boolean | null;
   pinTrending?: boolean | null;
   pinTopStories?: boolean | null;
+  /**
+   * Turn off for sensitive stories (court cases, deaths, elections). Existing comments stay hidden while off.
+   */
+  commentsOpen?: boolean | null;
+  commentCount?: number | null;
   category?: (number | null) | Category;
   sections?: (number | Category)[] | null;
+  homeEdition?: (number | null) | Edition;
+  editions?: (number | Edition)[] | null;
   tags?: (number | Tag)[] | null;
   updatedAt: string;
   createdAt: string;
@@ -289,6 +317,7 @@ export interface User {
           | 'storiesPublish'
           | 'storiesDelete'
           | 'feedsPin'
+          | 'commentsModerate'
           | 'socialPost'
           | 'adsManage'
           | 'analyticsView'
@@ -338,6 +367,47 @@ export interface Category {
    * Used for the category page and SEO.
    */
   description?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Each country edition of the site. Switch a country on once its domain is bought and pointed at the site. infopype.com (the Africa hub) shows stories from every switched-on country.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "editions".
+ */
+export interface Edition {
+  id: number;
+  /**
+   * Emoji, e.g. 🇳🇬
+   */
+  flag?: string | null;
+  /**
+   * e.g. Nigeria
+   */
+  name: string;
+  /**
+   * The last part of the domain: "ng" for infopype.ng, "za" for infopype.co.za, "gh" for infopype.com.gh. The site uses this to know which country a visitor is on.
+   */
+  code: string;
+  /**
+   * The live address without https://, e.g. infopype.ng. Leave empty until the domain is bought.
+   */
+  domain?: string | null;
+  /**
+   * Switched off: the country is hidden from readers and its domain sends people to infopype.com.
+   */
+  active?: boolean | null;
+  language: 'en' | 'fr' | 'sw' | 'am';
+  /**
+   * Used for dates on the site, e.g. Africa/Nairobi
+   */
+  timeZone: string;
+  order?: number | null;
+  /**
+   * Optional. Replaces the site tagline on this country’s edition.
+   */
+  tagline?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -425,6 +495,84 @@ export interface Subscriber {
   createdAt: string;
 }
 /**
+ * Approve a waiting comment by setting it to Live. Select several rows and use Edit to approve or hide them together. Ban repeat offenders under Commenters.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comments".
+ */
+export interface Comment {
+  id: number;
+  body: string;
+  status: 'pending' | 'live' | 'hidden';
+  heldReason?: string | null;
+  post: number | Post;
+  reader: number | Reader;
+  parent?: (number | null) | Comment;
+  likes?: number | null;
+  reports?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Readers who signed in to comment. Ban someone to hide all their comments and stop them posting.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "readers".
+ */
+export interface Reader {
+  id: number;
+  /**
+   * Shown on the site as first name + initial, e.g. "Tunde O."
+   */
+  name: string;
+  email: string;
+  status: 'active' | 'banned';
+  /**
+   * Set automatically once a moderator approves one of their comments. Trusted readers’ comments go live straight away.
+   */
+  trusted?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comment-logins".
+ */
+export interface CommentLogin {
+  id: number;
+  email: string;
+  codeHash: string;
+  expiresAt: string;
+  attempts?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comment-reactions".
+ */
+export interface CommentReaction {
+  id: number;
+  comment: number | Comment;
+  reader: number | Reader;
+  kind: 'like' | 'report';
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "story-reactions".
+ */
+export interface StoryReaction {
+  id: number;
+  post: number | Post;
+  device: string;
+  reaction: 'fire' | 'laugh' | 'wow' | 'angry' | 'pray';
+  ipHash?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "post-views".
  */
@@ -505,6 +653,30 @@ export interface PayloadLockedDocument {
         value: number | Subscriber;
       } | null)
     | ({
+        relationTo: 'comments';
+        value: number | Comment;
+      } | null)
+    | ({
+        relationTo: 'readers';
+        value: number | Reader;
+      } | null)
+    | ({
+        relationTo: 'comment-logins';
+        value: number | CommentLogin;
+      } | null)
+    | ({
+        relationTo: 'comment-reactions';
+        value: number | CommentReaction;
+      } | null)
+    | ({
+        relationTo: 'story-reactions';
+        value: number | StoryReaction;
+      } | null)
+    | ({
+        relationTo: 'editions';
+        value: number | Edition;
+      } | null)
+    | ({
         relationTo: 'users';
         value: number | User;
       } | null)
@@ -566,6 +738,12 @@ export interface PostsSelect<T extends boolean = true> {
   title?: T;
   subtitle?: T;
   featuredImage?: T;
+  gist?:
+    | T
+    | {
+        point?: T;
+        id?: T;
+      };
   content?: T;
   excerpt?: T;
   metaTitle?: T;
@@ -579,8 +757,12 @@ export interface PostsSelect<T extends boolean = true> {
   pinBreaking?: T;
   pinTrending?: T;
   pinTopStories?: T;
+  commentsOpen?: T;
+  commentCount?: T;
   category?: T;
   sections?: T;
+  homeEdition?: T;
+  editions?: T;
   tags?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -698,6 +880,86 @@ export interface SubscribersSelect<T extends boolean = true> {
   unsubscribedAt?: T;
   lastEmailAt?: T;
   tokenHash?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comments_select".
+ */
+export interface CommentsSelect<T extends boolean = true> {
+  body?: T;
+  status?: T;
+  heldReason?: T;
+  post?: T;
+  reader?: T;
+  parent?: T;
+  likes?: T;
+  reports?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "readers_select".
+ */
+export interface ReadersSelect<T extends boolean = true> {
+  name?: T;
+  email?: T;
+  status?: T;
+  trusted?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comment-logins_select".
+ */
+export interface CommentLoginsSelect<T extends boolean = true> {
+  email?: T;
+  codeHash?: T;
+  expiresAt?: T;
+  attempts?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comment-reactions_select".
+ */
+export interface CommentReactionsSelect<T extends boolean = true> {
+  comment?: T;
+  reader?: T;
+  kind?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "story-reactions_select".
+ */
+export interface StoryReactionsSelect<T extends boolean = true> {
+  post?: T;
+  device?: T;
+  reaction?: T;
+  ipHash?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "editions_select".
+ */
+export interface EditionsSelect<T extends boolean = true> {
+  flag?: T;
+  name?: T;
+  code?: T;
+  domain?: T;
+  active?: T;
+  language?: T;
+  timeZone?: T;
+  order?: T;
+  tagline?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -835,6 +1097,10 @@ export interface SiteSetting {
   breakingSize?: number | null;
   trendingSize?: number | null;
   trendingWindowDays?: number | null;
+  /**
+   * One word or phrase per line. Matching comments wait for a moderator instead of going live. A short list of slurs and swear words is always held as well.
+   */
+  commentBlockedWords?: string | null;
   facebook?: string | null;
   x?: string | null;
   instagram?: string | null;
@@ -861,6 +1127,7 @@ export interface RolePermission {
     storiesPublish?: boolean | null;
     storiesDelete?: boolean | null;
     feedsPin?: boolean | null;
+    commentsModerate?: boolean | null;
     socialPost?: boolean | null;
     adsManage?: boolean | null;
     analyticsView?: boolean | null;
@@ -879,6 +1146,7 @@ export interface RolePermission {
     storiesPublish?: boolean | null;
     storiesDelete?: boolean | null;
     feedsPin?: boolean | null;
+    commentsModerate?: boolean | null;
     socialPost?: boolean | null;
     adsManage?: boolean | null;
     analyticsView?: boolean | null;
@@ -897,6 +1165,7 @@ export interface RolePermission {
     storiesPublish?: boolean | null;
     storiesDelete?: boolean | null;
     feedsPin?: boolean | null;
+    commentsModerate?: boolean | null;
     socialPost?: boolean | null;
     adsManage?: boolean | null;
     analyticsView?: boolean | null;
@@ -933,6 +1202,7 @@ export interface SiteSettingsSelect<T extends boolean = true> {
   breakingSize?: T;
   trendingSize?: T;
   trendingWindowDays?: T;
+  commentBlockedWords?: T;
   facebook?: T;
   x?: T;
   instagram?: T;
@@ -956,6 +1226,7 @@ export interface RolePermissionsSelect<T extends boolean = true> {
         storiesPublish?: T;
         storiesDelete?: T;
         feedsPin?: T;
+        commentsModerate?: T;
         socialPost?: T;
         adsManage?: T;
         analyticsView?: T;
@@ -973,6 +1244,7 @@ export interface RolePermissionsSelect<T extends boolean = true> {
         storiesPublish?: T;
         storiesDelete?: T;
         feedsPin?: T;
+        commentsModerate?: T;
         socialPost?: T;
         adsManage?: T;
         analyticsView?: T;
@@ -990,6 +1262,7 @@ export interface RolePermissionsSelect<T extends boolean = true> {
         storiesPublish?: T;
         storiesDelete?: T;
         feedsPin?: T;
+        commentsModerate?: T;
         socialPost?: T;
         adsManage?: T;
         analyticsView?: T;
@@ -1012,6 +1285,17 @@ export interface CollectionsWidget {
     [k: string]: unknown;
   };
   width: 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PullQuoteBlock".
+ */
+export interface PullQuoteBlock {
+  quote: string;
+  attribution?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'pullQuote';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

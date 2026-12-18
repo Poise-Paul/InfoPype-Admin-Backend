@@ -1,6 +1,6 @@
 import type { Payload, Where } from 'payload'
 
-import { shapePost } from './feeds'
+import { editionWhere, shapePost } from './feeds'
 
 /**
  * Public, read-only story reads for the news site.
@@ -52,8 +52,16 @@ function cleanNode(node: AnyDoc): AnyDoc {
         : null,
     }
   }
+  if (node.type === 'block' && node.fields?.blockType === 'pullQuote') {
+    // Only the text the site needs.
+    return {
+      type: 'block',
+      version: node.version,
+      fields: { blockType: 'pullQuote', quote: String(node.fields.quote ?? ''), attribution: node.fields.attribution ?? null },
+    }
+  }
   if (node.type === 'relationship' || node.type === 'block' || node.type === 'inlineBlock') {
-    // Not used by the editor today; never pass embedded documents through.
+    // Other blocks and embedded documents are never passed through.
     return { type: node.type, version: node.version }
   }
   if (Array.isArray(node.children)) out.children = node.children.map(cleanNode)
@@ -86,8 +94,16 @@ export async function getPublicStory(payload: Payload, slug: string) {
         : null,
     featuredImage: mediaFull(p.featuredImage),
     content: p.content?.root ? { root: cleanNode(p.content.root) } : null,
+    // Quick gist points, in order; empty points dropped.
+    gist: Array.isArray(p.gist)
+      ? p.gist.map((g: AnyDoc) => String(g?.point ?? '').trim()).filter(Boolean)
+      : [],
     tags: Array.isArray(p.tags)
       ? p.tags.filter((t: AnyDoc) => t && typeof t === 'object').map((t: AnyDoc) => ({ id: t.id, name: t.name, slug: t.slug }))
+      : [],
+    // Every country edition the story runs in (home first): the site redirects other countries' domains.
+    editions: Array.isArray(p.editions)
+      ? p.editions.filter((e: AnyDoc) => e && typeof e === 'object' && e.active).map((e: AnyDoc) => e.code as string)
       : [],
     metaTitle: p.metaTitle ?? null,
     metaDescription: p.metaDescription ?? null,
@@ -105,11 +121,13 @@ export type StoryListQuery = {
   limit?: number
   /** latest (default) or popular (most read of all time) */
   sort?: 'latest' | 'popular'
+  /** Country edition code ("ng"); none = every live country (the infopype.com hub). */
+  edition?: string | null
 }
 
 /** Paged list of published stories, newest first: a section, a tag, a search, or everything. */
 export async function listPublicStories(payload: Payload, query: StoryListQuery) {
-  const and: Where[] = [PUBLISHED]
+  const and: Where[] = [PUBLISHED, await editionWhere(payload, query.edition)]
   if (query.section) and.push({ or: [{ category: { equals: query.section } }, { sections: { in: [query.section] } }] })
   if (query.tag) and.push({ tags: { in: [query.tag] } })
   if (query.exclude) and.push({ id: { not_equals: query.exclude } })
@@ -134,6 +152,7 @@ export async function listPublicStories(payload: Payload, query: StoryListQuery)
       views: true,
       category: true,
       sections: true,
+      homeEdition: true,
       author: true,
       featuredImage: true,
       pinBreaking: true,

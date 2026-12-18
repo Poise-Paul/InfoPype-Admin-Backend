@@ -5,6 +5,7 @@ import { can, getPermissions } from '../access/permissions'
 import { pingNewsSite } from '../hooks/revalidate'
 import {
   bumpAdCounter,
+  editionParam,
   getBreaking,
   getTopStories,
   getTrending,
@@ -14,8 +15,21 @@ import {
   recalculateTrending,
   recordView,
 } from '../lib/feeds'
+import {
+  CommentError,
+  cleanUpLogins,
+  listComments,
+  postComment,
+  publicName,
+  readerFrom,
+  reportComment,
+  startLogin,
+  toggleLike,
+  verifyLogin,
+} from '../lib/comments'
 import { confirm as confirmSubscriber, normaliseEmail, subscribe, unsubscribe } from '../lib/newsletter'
 import { getPublicStory, listPublicStories } from '../lib/publicStories'
+import { getReactions, react, reactionTotals, ReactionError } from '../lib/reactions'
 
 const BOT_UA = /bot|crawl|spider|slurp|facebookexternalhit|preview|monitor|headless|lighthouse/i
 
@@ -38,25 +52,67 @@ const isCron = (req: PayloadRequest) => {
   return !!secret && req.headers.get('x-cron-secret') === secret
 }
 
+/** Runs a comments handler: expected problems become a friendly message, anything else a 500. */
+async function commentsRoute(run: () => Promise<Response>, req: PayloadRequest) {
+  try {
+    return await run()
+  } catch (err) {
+    if (err instanceof CommentError) return json({ ok: false, message: err.message }, { status: err.status })
+    req.payload.logger.error({ err }, 'Comments request failed')
+    return json({ ok: false, message: 'Something went wrong. Please try again.' }, { status: 500 })
+  }
+}
+
+async function signedIn(req: PayloadRequest) {
+  const reader = await readerFrom(req.payload, req.headers.get('authorization'))
+  if (!reader) throw new CommentError('Please sign in to comment.', 401)
+  return reader
+}
+
+/**
+ * Cloudflare Turnstile ("I'm human" check) on the sign-in form. Only enforced once
+ * TURNSTILE_SECRET_KEY is set; the news site then needs NEXT_PUBLIC_TURNSTILE_SITE_KEY too.
+ */
+async function turnstileOK(token: unknown, req: PayloadRequest) {
+  const secret = process.env.TURNSTILE_SECRET_KEY
+  if (!secret) return true
+  if (typeof token !== 'string' || !token || token.length > 2048) return false
+  try {
+    const form = new URLSearchParams({ secret, response: token })
+    const ip = req.headers.get('x-reader-ip')
+    if (ip) form.set('remoteip', ip)
+    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(8000),
+    })
+    const data = (await res.json()) as { success?: boolean }
+    return data.success === true
+  } catch (err) {
+    req.payload.logger.error({ err }, 'Turnstile check failed')
+    return false
+  }
+}
+
 export const endpoints: Endpoint[] = [
   // ---------- Public feeds for the news site ----------
   {
     path: '/feeds/breaking',
     method: 'get',
     handler: async (req) =>
-      json({ posts: await getBreaking(req.payload) }, { cache: 'public, s-maxage=30, stale-while-revalidate=120' }),
+      json({ posts: await getBreaking(req.payload, editionParam(req.url)) }, { cache: 'public, s-maxage=30, stale-while-revalidate=120' }),
   },
   {
     path: '/feeds/top-stories',
     method: 'get',
     handler: async (req) =>
-      json({ posts: await getTopStories(req.payload) }, { cache: 'public, s-maxage=30, stale-while-revalidate=120' }),
+      json({ posts: await getTopStories(req.payload, editionParam(req.url)) }, { cache: 'public, s-maxage=30, stale-while-revalidate=120' }),
   },
   {
     path: '/feeds/trending',
     method: 'get',
     handler: async (req) =>
-      json(await getTrending(req.payload), { cache: 'public, s-maxage=120, stale-while-revalidate=600' }),
+      json(await getTrending(req.payload, editionParam(req.url)), { cache: 'public, s-maxage=120, stale-while-revalidate=600' }),
   },
   {
     path: '/navigation',
@@ -104,6 +160,7 @@ export const endpoints: Endpoint[] = [
         page: num('page'),
         limit: num('limit'),
         sort: sp.get('sort') === 'popular' ? 'popular' : 'latest',
+        edition: editionParam(req.url),
       })
       return json(list, { cache: 'public, s-maxage=30, stale-while-revalidate=120' })
     },
@@ -147,6 +204,119 @@ export const endpoints: Endpoint[] = [
       const ok = await unsubscribe(req.payload, String(body.token ?? ''))
       return json({ ok }, { status: ok ? 200 : 400 })
     },
+  },
+
+  // ---------- Story reactions (called by the news site, which sends the reader's device id from its cookie) ----------
+  {
+    path: '/public/reactions',
+    method: 'get',
+    handler: async (req) => {
+      try {
+        const url = new URL(req.url ?? 'http://x')
+        const data = await getReactions(req.payload, url.searchParams.get('story'), req.headers.get('x-device-id'))
+        return json(data, { cache: 'private, no-store' })
+      } catch (err) {
+        if (err instanceof ReactionError) return json({ ok: false, message: err.message }, { status: err.status })
+        req.payload.logger.error({ err }, 'Reactions read failed')
+        return json({ ok: false, message: 'Something went wrong.' }, { status: 500 })
+      }
+    },
+  },
+  {
+    path: '/public/reactions',
+    method: 'post',
+    handler: async (req) => {
+      if (BOT_UA.test(req.headers.get('user-agent') ?? '')) return json({ ok: false, message: 'Not allowed' }, { status: 403 })
+      try {
+        const body = await readBody(req)
+        const data = await react(req.payload, body.story, req.headers.get('x-device-id'), body.reaction ?? null, req.headers.get('x-reader-ip'))
+        return json({ ok: true, ...data })
+      } catch (err) {
+        if (err instanceof ReactionError) return json({ ok: false, message: err.message }, { status: err.status })
+        req.payload.logger.error({ err }, 'Reaction failed')
+        return json({ ok: false, message: 'Something went wrong. Please try again.' }, { status: 500 })
+      }
+    },
+  },
+
+  // ---------- Reader comments (called by the news site, which holds the reader's token in a cookie) ----------
+  {
+    path: '/public/comments/login/start',
+    method: 'post',
+    handler: (req) =>
+      commentsRoute(async () => {
+        const body = await readBody(req)
+        if (body.website) return json({ ok: true }) // bots fill the hidden field
+        if (!(await turnstileOK(body.turnstileToken, req))) {
+          throw new CommentError('Please complete the “I’m human” check and try again.')
+        }
+        await startLogin(req.payload, body.email, body.name)
+        return json({ ok: true, message: 'We’ve emailed you a 6-digit code. It works for 10 minutes.' })
+      }, req),
+  },
+  {
+    path: '/public/comments/login/verify',
+    method: 'post',
+    handler: (req) =>
+      commentsRoute(async () => {
+        const body = await readBody(req)
+        return json({ ok: true, ...(await verifyLogin(req.payload, body.email, body.code, body.name)) })
+      }, req),
+  },
+  {
+    path: '/public/comments/me',
+    method: 'get',
+    handler: (req) =>
+      commentsRoute(async () => {
+        const reader = await readerFrom(req.payload, req.headers.get('authorization'))
+        return json({ reader: reader ? { id: reader.id, name: publicName(reader.name) } : null }, { cache: 'private, no-store' })
+      }, req),
+  },
+  {
+    path: '/public/comments',
+    method: 'get',
+    handler: (req) =>
+      commentsRoute(async () => {
+        const url = new URL(req.url ?? 'http://x')
+        const reader = await readerFrom(req.payload, req.headers.get('authorization'))
+        const list = await listComments(req.payload, {
+          slug: url.searchParams.get('story'),
+          sort: url.searchParams.get('sort'),
+          page: url.searchParams.get('page'),
+          limit: url.searchParams.get('limit'),
+          readerId: reader ? Number(reader.id) : null,
+        })
+        return json({ ...list, me: reader ? { id: reader.id, name: publicName(reader.name) } : null }, { cache: 'private, no-store' })
+      }, req),
+  },
+  {
+    path: '/public/comments',
+    method: 'post',
+    handler: (req) =>
+      commentsRoute(async () => {
+        const reader = await signedIn(req)
+        const body = await readBody(req)
+        return json({ ok: true, ...(await postComment(req.payload, reader, { slug: body.story, body: body.body, parent: body.parent })) })
+      }, req),
+  },
+  {
+    path: '/public/comments/:id/like',
+    method: 'post',
+    handler: (req) =>
+      commentsRoute(async () => {
+        const reader = await signedIn(req)
+        return json({ ok: true, ...(await toggleLike(req.payload, Number(reader.id), req.routeParams?.id)) })
+      }, req),
+  },
+  {
+    path: '/public/comments/:id/report',
+    method: 'post',
+    handler: (req) =>
+      commentsRoute(async () => {
+        const reader = await signedIn(req)
+        await reportComment(req.payload, Number(reader.id), req.routeParams?.id)
+        return json({ ok: true, message: 'Thanks — our moderators will take a look.' })
+      }, req),
   },
 
   // ---------- View tracking (called by the news site, once per article view) ----------
@@ -223,6 +393,7 @@ export const endpoints: Endpoint[] = [
     handler: async (req) => {
       if (!isCron(req)) return json({ error: 'Not allowed' }, { status: 403 })
       const published = await publishDueStories(req.payload)
+      await cleanUpLogins(req.payload)
       const feed = (await req.payload.findGlobal({ slug: 'trending-feed', depth: 0, overrideAccess: true })) as {
         calculatedAt?: string
       }
@@ -234,6 +405,29 @@ export const endpoints: Endpoint[] = [
         if ((trending as { updated: boolean }).updated) await pingNewsSite(['trending'])
       }
       return json({ ok: true, scheduledPublished: published, trending })
+    },
+  },
+  {
+    // Reader engagement for the story editor's stats panel: reactions and comments.
+    path: '/stats/story/:id',
+    method: 'get',
+    handler: async (req) => {
+      if (!req.user) return json({ error: 'Not logged in' }, { status: 401 })
+      const id = Number(req.routeParams?.id)
+      if (!Number.isInteger(id) || id <= 0) return json({ error: 'Bad id' }, { status: 400 })
+      // Only for stories this person is allowed to open.
+      const post = await req.payload.findByID({ collection: 'posts', id, depth: 0, overrideAccess: false, user: req.user, disableErrors: true })
+      if (!post) return json({ error: 'Not found' }, { status: 404 })
+      const canModerate = await can(req, 'commentsModerate')
+      const count = (status: string) =>
+        req.payload
+          .count({ collection: 'comments', where: { post: { equals: id }, status: { equals: status } }, overrideAccess: true })
+          .then((r) => r.totalDocs)
+      const [reactions, live, waiting] = await Promise.all([reactionTotals(req.payload, id), count('live'), count('pending')])
+      return json(
+        { reactions, comments: { live, waiting }, commentsOpen: post.commentsOpen !== false, canModerate },
+        { cache: 'private, no-store' },
+      )
     },
   },
   {
