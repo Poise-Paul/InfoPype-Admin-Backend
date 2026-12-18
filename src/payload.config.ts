@@ -13,6 +13,7 @@ import { Categories } from './collections/Categories'
 import { Media } from './collections/Media'
 import { Posts } from './collections/Posts'
 import { PostViews } from './collections/PostViews'
+import { Subscribers } from './collections/Subscribers'
 import { Tags } from './collections/Tags'
 import { Users } from './collections/Users'
 import { endpoints } from './endpoints'
@@ -64,7 +65,7 @@ export default buildConfig({
     dateFormat: 'd MMM yyyy, HH:mm',
     avatar: 'default',
   },
-  collections: [Posts, Categories, Tags, Media, Ads, Users, PostViews, AuditLogs],
+  collections: [Posts, Categories, Tags, Media, Ads, Subscribers, Users, PostViews, AuditLogs],
   globals: [TrendingFeed, SiteSettings, RolePermissions],
   endpoints,
   editor: lexicalEditor(),

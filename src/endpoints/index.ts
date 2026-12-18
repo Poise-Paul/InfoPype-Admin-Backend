@@ -14,6 +14,8 @@ import {
   recalculateTrending,
   recordView,
 } from '../lib/feeds'
+import { confirm as confirmSubscriber, normaliseEmail, subscribe, unsubscribe } from '../lib/newsletter'
+import { getPublicStory, listPublicStories } from '../lib/publicStories'
 
 const BOT_UA = /bot|crawl|spider|slurp|facebookexternalhit|preview|monitor|headless|lighthouse/i
 
@@ -70,6 +72,80 @@ export const endpoints: Endpoint[] = [
       const pick = (menu: string) =>
         cats.docs.filter((c) => c.menu === menu).map((c) => ({ id: c.id, name: c.name, slug: c.slug }))
       return json({ main: pick('main'), more: pick('more') }, { cache: 'public, s-maxage=300' })
+    },
+  },
+
+  // ---------- Public story reads for the news site (published stories only, author name only) ----------
+  {
+    path: '/public/story/:slug',
+    method: 'get',
+    handler: async (req) => {
+      const slug = String(req.routeParams?.slug ?? '')
+      if (!/^[a-z0-9-]{1,200}$/.test(slug)) return json({ error: 'Not found' }, { status: 404 })
+      const story = await getPublicStory(req.payload, slug)
+      if (!story) return json({ error: 'Not found' }, { status: 404 })
+      return json({ story }, { cache: 'public, s-maxage=30, stale-while-revalidate=120' })
+    },
+  },
+  {
+    path: '/public/stories',
+    method: 'get',
+    handler: async (req) => {
+      const sp = new URL(req.url ?? '', 'http://x').searchParams
+      const num = (k: string) => {
+        const n = Number.parseInt(sp.get(k) ?? '', 10)
+        return Number.isFinite(n) && n > 0 ? n : undefined
+      }
+      const list = await listPublicStories(req.payload, {
+        section: num('section'),
+        tag: num('tag'),
+        exclude: num('exclude'),
+        q: (sp.get('q') ?? '').trim() || undefined,
+        page: num('page'),
+        limit: num('limit'),
+        sort: sp.get('sort') === 'popular' ? 'popular' : 'latest',
+      })
+      return json(list, { cache: 'public, s-maxage=30, stale-while-revalidate=120' })
+    },
+  },
+
+  // ---------- The Daily Pype newsletter (called by the news site) ----------
+  {
+    path: '/newsletter/subscribe',
+    method: 'post',
+    handler: async (req) => {
+      const body = await readBody(req)
+      // Hidden "website" field: people never fill it in, form-filling bots do. Pretend it worked.
+      if (body.website) return json({ ok: true })
+      const email = normaliseEmail(body.email)
+      if (!email) return json({ ok: false, message: 'Please enter a valid email address.' }, { status: 400 })
+      const source = String(body.source ?? 'site').replace(/[^a-z0-9-]/gi, '').slice(0, 30) || 'site'
+      try {
+        await subscribe(req.payload, email, source)
+      } catch (err) {
+        req.payload.logger.error({ err }, 'Newsletter sign-up failed')
+        return json({ ok: false, message: 'Something went wrong. Please try again.' }, { status: 500 })
+      }
+      // Same answer whether or not the address was already on the list.
+      return json({ ok: true, message: 'Almost done — check your inbox and tap the link to confirm.' })
+    },
+  },
+  {
+    path: '/newsletter/confirm',
+    method: 'post',
+    handler: async (req) => {
+      const body = await readBody(req)
+      const ok = await confirmSubscriber(req.payload, String(body.token ?? ''))
+      return json({ ok }, { status: ok ? 200 : 400 })
+    },
+  },
+  {
+    path: '/newsletter/unsubscribe',
+    method: 'post',
+    handler: async (req) => {
+      const body = await readBody(req)
+      const ok = await unsubscribe(req.payload, String(body.token ?? ''))
+      return json({ ok }, { status: ok ? 200 : 400 })
     },
   },
 

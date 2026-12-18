@@ -76,7 +76,15 @@ export async function Nav(props: Props) {
     },
     {
       label: 'Growth',
-      items: [sees('ads') && { href: `${admin}/collections/ads`, label: 'Ad Manager', icon: 'megaphone' }],
+      items: [
+        sees('ads') && { href: `${admin}/collections/ads`, label: 'Ad Manager', icon: 'megaphone' },
+        sees('subscribers') &&
+          permissions?.collections?.subscribers?.read && {
+            href: `${admin}/collections/subscribers`,
+            label: 'Subscribers',
+            icon: 'mail',
+          },
+      ],
     },
     {
       label: 'System',

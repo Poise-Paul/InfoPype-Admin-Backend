@@ -15,6 +15,8 @@ export function brandedEmail(opts: {
   paragraphs: string[]
   button?: { label: string; url: string }
   footnote?: string
+  /** Small line under the card. Defaults to the staff-email wording. */
+  footer?: string
 }) {
   const p = opts.paragraphs
     .map((t) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#3d342d">${esc(t)}</p>`)
@@ -37,6 +39,6 @@ export function brandedEmail(opts: {
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:${INK}">${esc(opts.heading)}</h1>
 ${p}${button}${foot}
 </td></tr></table>
-<p style="margin:18px 0 0;font-size:12px;color:#8a7f75">InfoPype Newsroom · This is an automatic message from the admin.</p>
+<p style="margin:18px 0 0;font-size:12px;color:#8a7f75">${esc(opts.footer ?? 'InfoPype Newsroom · This is an automatic message from the admin.')}</p>
 </td></tr></table></body></html>`
 }

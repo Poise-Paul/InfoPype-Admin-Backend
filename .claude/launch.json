@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "news-site",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "../InfoPype-News-Platform", "run", "dev"],
+      "port": 3001
+    }
+  ]
+}

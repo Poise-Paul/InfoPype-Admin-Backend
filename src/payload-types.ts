@@ -72,6 +72,7 @@ export interface Config {
     tags: Tag;
     media: Media;
     ads: Ad;
+    subscribers: Subscriber;
     users: User;
     'post-views': PostView;
     'audit-logs': AuditLog;
@@ -87,6 +88,7 @@ export interface Config {
     tags: TagsSelect<false> | TagsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     ads: AdsSelect<false> | AdsSelect<true>;
+    subscribers: SubscribersSelect<false> | SubscribersSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'post-views': PostViewsSelect<false> | PostViewsSelect<true>;
     'audit-logs': AuditLogsSelect<false> | AuditLogsSelect<true>;
@@ -402,6 +404,27 @@ export interface Ad {
   createdAt: string;
 }
 /**
+ * Readers who signed up for The Daily Pype. Only "Subscribed" readers confirmed by email — send newsletters to those only.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "subscribers".
+ */
+export interface Subscriber {
+  id: number;
+  email: string;
+  status: 'pending' | 'subscribed' | 'unsubscribed';
+  /**
+   * Which sign-up form they used.
+   */
+  source?: string | null;
+  confirmedAt?: string | null;
+  unsubscribedAt?: string | null;
+  lastEmailAt?: string | null;
+  tokenHash?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "post-views".
  */
@@ -476,6 +499,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'ads';
         value: number | Ad;
+      } | null)
+    | ({
+        relationTo: 'subscribers';
+        value: number | Subscriber;
       } | null)
     | ({
         relationTo: 'users';
@@ -656,6 +683,21 @@ export interface AdsSelect<T extends boolean = true> {
   weight?: T;
   impressions?: T;
   clicks?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "subscribers_select".
+ */
+export interface SubscribersSelect<T extends boolean = true> {
+  email?: T;
+  status?: T;
+  source?: T;
+  confirmedAt?: T;
+  unsubscribedAt?: T;
+  lastEmailAt?: T;
+  tokenHash?: T;
   updatedAt?: T;
   createdAt?: T;
 }
