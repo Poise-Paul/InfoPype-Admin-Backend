@@ -1,0 +1,16 @@
+# InfoPype admin (Payload CMS + Next.js) on Netlify.
+# Netlify detects Next.js automatically and uses its Next.js runtime.
+
+[build]
+  # Runs database migrations, then builds. DATABASE_URL must be set in Netlify env vars.
+  command = "npm run ci"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NODE_OPTIONS = "--no-deprecation"
+
+[functions]
+  # sharp (image resizing) needs to be bundled as a native module
+  external_node_modules = ["sharp"]
+  node_bundler = "esbuild"
