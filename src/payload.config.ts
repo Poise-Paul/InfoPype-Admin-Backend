@@ -15,6 +15,7 @@ import { CommentReactions } from './collections/CommentReactions'
 import { Comments } from './collections/Comments'
 import { Editions } from './collections/Editions'
 import { Media } from './collections/Media'
+import { Pages } from './collections/Pages'
 import { Posts } from './collections/Posts'
 import { PostViews } from './collections/PostViews'
 import { Readers } from './collections/Readers'
@@ -71,7 +72,7 @@ export default buildConfig({
     dateFormat: 'd MMM yyyy, HH:mm',
     avatar: 'default',
   },
-  collections: [Posts, Categories, Tags, Media, Ads, Subscribers, Comments, Readers, CommentLogins, CommentReactions, StoryReactions, Editions, Users, PostViews, AuditLogs],
+  collections: [Posts, Pages, Categories, Tags, Media, Ads, Subscribers, Comments, Readers, CommentLogins, CommentReactions, StoryReactions, Editions, Users, PostViews, AuditLogs],
   globals: [TrendingFeed, SiteSettings, RolePermissions],
   endpoints,
   editor: lexicalEditor(),

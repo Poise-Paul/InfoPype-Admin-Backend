@@ -8,6 +8,8 @@ import * as migration_20261218_032428_country_editions from './20261218_032428_c
 import * as migration_20261218_045728_story_gist from './20261218_045728_story_gist';
 import * as migration_20261218_051524_reader_comments from './20261218_051524_reader_comments';
 import * as migration_20261218_052721_story_reactions from './20261218_052721_story_reactions';
+import * as migration_20261219_065726_ad_placements_figma from './20261219_065726_ad_placements_figma';
+import * as migration_20261219_072404_pages from './20261219_072404_pages';
 
 export const migrations = [
   {
@@ -58,6 +60,16 @@ export const migrations = [
   {
     up: migration_20261218_052721_story_reactions.up,
     down: migration_20261218_052721_story_reactions.down,
-    name: '20261218_052721_story_reactions'
+    name: '20261218_052721_story_reactions',
+  },
+  {
+    up: migration_20261219_065726_ad_placements_figma.up,
+    down: migration_20261219_065726_ad_placements_figma.down,
+    name: '20261219_065726_ad_placements_figma',
+  },
+  {
+    up: migration_20261219_072404_pages.up,
+    down: migration_20261219_072404_pages.down,
+    name: '20261219_072404_pages'
   },
 ];

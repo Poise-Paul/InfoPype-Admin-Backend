@@ -26,6 +26,7 @@ import { InlineToolbarFeatureClient as InlineToolbarFeatureClient_e70f5e05f09f93
 import { StoryStats as StoryStats_4d3bda5c8ddb756607644e5f917466f6 } from '../../../components/admin/story/StoryStats'
 import { SearchPreview as SearchPreview_a8c042300362d35b3c072e2ae21ded10 } from '../../../components/admin/story/SearchPreview'
 import { StatusField as StatusField_e7f24ab17dab0129a21d0827a7644687 } from '../../../components/admin/story/StatusField'
+import { SlugField as SlugField_d66ddfc75b0270bf9636e30c2125444d } from '../../../components/admin/SlugField'
 import { SectionField as SectionField_1c6d00cf0e6483e14f18b2b147aaf183 } from '../../../components/admin/story/SectionField'
 import { EditionField as EditionField_c4bd16fbbbd58a639a2de7c957761551 } from '../../../components/admin/story/EditionField'
 import { StoryActions as StoryActions_57c53f9ff33ac61f8aad760623a573e1 } from '../../../components/admin/story/StoryActions'
@@ -75,6 +76,7 @@ export const importMap = {
   "/components/admin/story/StoryStats#StoryStats": StoryStats_4d3bda5c8ddb756607644e5f917466f6,
   "/components/admin/story/SearchPreview#SearchPreview": SearchPreview_a8c042300362d35b3c072e2ae21ded10,
   "/components/admin/story/StatusField#StatusField": StatusField_e7f24ab17dab0129a21d0827a7644687,
+  "/components/admin/SlugField#SlugField": SlugField_d66ddfc75b0270bf9636e30c2125444d,
   "/components/admin/story/SectionField#SectionField": SectionField_1c6d00cf0e6483e14f18b2b147aaf183,
   "/components/admin/story/EditionField#EditionField": EditionField_c4bd16fbbbd58a639a2de7c957761551,
   "/components/admin/story/StoryActions#StoryActions": StoryActions_57c53f9ff33ac61f8aad760623a573e1,

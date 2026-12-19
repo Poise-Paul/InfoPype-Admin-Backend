@@ -6,15 +6,18 @@ import { auditAfterChange, auditAfterDelete } from '../hooks/audit'
 import { pingNewsSite } from '../hooks/revalidate'
 
 export const AD_PLACEMENTS = [
-  { label: 'Homepage leaderboard — 728×90', value: 'home-leaderboard' },
-  { label: 'Homepage mid-page banner — 728×90', value: 'home-mid' },
-  { label: 'Under lead story — 728×90', value: 'home-under-lead' },
-  { label: 'Sidebar MPU — 300×250', value: 'sidebar-mpu' },
-  { label: 'Sidebar half page — 300×600', value: 'sidebar-half-page' },
-  { label: 'Article inline — 300×250', value: 'article-inline' },
-  { label: 'Article bottom — 728×90', value: 'article-bottom' },
-  { label: 'Mobile banner — 320×100', value: 'mobile-banner' },
-  { label: 'Sponsored text link', value: 'text-link' },
+  // Labels say where each space shows and its size; the values are stored, so never rename them.
+  { label: 'Homepage · top banner (computers) — 728×90', value: 'home-leaderboard' },
+  { label: 'Homepage · top banner (phones) — 320×100', value: 'mobile-banner' },
+  { label: 'Homepage · under the lead story (computers) — 728×90', value: 'home-under-lead' },
+  { label: 'Homepage · under the lead story (phones) — 300×250', value: 'mobile-in-feed' },
+  { label: 'Homepage · mid-page banner (computers) — 728×90', value: 'home-mid' },
+  { label: 'Sidebar box, all pages — 300×250', value: 'sidebar-mpu' },
+  { label: 'Sidebar half page (computers) — 300×600', value: 'sidebar-half-page' },
+  { label: 'Story · in-article (phones) — 320×100', value: 'article-inline' },
+  { label: 'Story · in-article (computers) — 728×250', value: 'article-bottom' },
+  { label: 'Story · sponsored text link', value: 'text-link' },
+  { label: 'Section & tag pages · after the stories — 728×90', value: 'section-in-feed' },
 ] as const
 
 export const Ads: CollectionConfig = {

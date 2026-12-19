@@ -11,6 +11,8 @@ export const slugField = (from: string): Field => ({
   admin: {
     position: 'sidebar',
     description: `Web address. Filled in from the ${from} if left empty.`,
+    // Fills in live from the name / headline as you type (the hook below still covers saves made elsewhere).
+    components: { Field: { path: '/components/admin/SlugField#SlugField', clientProps: { from } } },
   },
   hooks: {
     beforeValidate: [

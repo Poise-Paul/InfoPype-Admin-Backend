@@ -68,6 +68,7 @@ export interface Config {
   blocks: {};
   collections: {
     posts: Post;
+    pages: Page;
     categories: Category;
     tags: Tag;
     media: Media;
@@ -90,6 +91,7 @@ export interface Config {
   collectionsJoins: {};
   collectionsSelect: {
     posts: PostsSelect<false> | PostsSelect<true>;
+    pages: PagesSelect<false> | PagesSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     tags: TagsSelect<false> | TagsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
@@ -426,6 +428,50 @@ export interface Tag {
   createdAt: string;
 }
 /**
+ * About us, Careers, Privacy and other fixed pages. Published pages are linked in the site footer.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pages".
+ */
+export interface Page {
+  id: number;
+  title: string;
+  /**
+   * One or two lines under the title. Also used when the page is shared.
+   */
+  intro?: string | null;
+  content: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  };
+  /**
+   * Only published pages can be seen on the site.
+   */
+  status: 'draft' | 'published';
+  /**
+   * Web address. Filled in from the title if left empty.
+   */
+  slug?: string | null;
+  footer: 'infopype' | 'legal' | 'none';
+  /**
+   * Position in its footer column. Lower numbers come first.
+   */
+  order?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "ads".
  */
@@ -439,14 +485,16 @@ export interface Ad {
   type: 'banner' | 'javascript' | 'text';
   placement:
     | 'home-leaderboard'
-    | 'home-mid'
+    | 'mobile-banner'
     | 'home-under-lead'
+    | 'mobile-in-feed'
+    | 'home-mid'
     | 'sidebar-mpu'
     | 'sidebar-half-page'
     | 'article-inline'
     | 'article-bottom'
-    | 'mobile-banner'
-    | 'text-link';
+    | 'text-link'
+    | 'section-in-feed';
   /**
    * Upload at the exact placement size (2× for sharp screens).
    */
@@ -633,6 +681,10 @@ export interface PayloadLockedDocument {
         value: number | Post;
       } | null)
     | ({
+        relationTo: 'pages';
+        value: number | Page;
+      } | null)
+    | ({
         relationTo: 'categories';
         value: number | Category;
       } | null)
@@ -764,6 +816,21 @@ export interface PostsSelect<T extends boolean = true> {
   homeEdition?: T;
   editions?: T;
   tags?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pages_select".
+ */
+export interface PagesSelect<T extends boolean = true> {
+  title?: T;
+  intro?: T;
+  content?: T;
+  status?: T;
+  slug?: T;
+  footer?: T;
+  order?: T;
   updatedAt?: T;
   createdAt?: T;
 }
